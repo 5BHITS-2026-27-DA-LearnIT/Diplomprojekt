@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     # Eigene Apps. Abhängigkeiten nur in eine Richtung:
     # accounts, content, adaptive -> keine
     # assessments -> accounts, content
@@ -171,3 +172,57 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Django REST Framework (Issue #12)
+# Frontend und API laufen unter derselben Adresse (Entscheidung zu #5),
+# daher Anmeldung über die Django-Sitzung. DRF prüft dabei für POST, PUT,
+# PATCH und DELETE das CSRF-Token (Header X-CSRFToken).
+# Ohne Angabe würde DRF jeden Zugriff erlauben (AllowAny). Deshalb gilt
+# global IsAuthenticated; Ausnahmen werden pro View ausdrücklich gesetzt.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    # Nur JSON. Die durchklickbare HTML-Ansicht von DRF nur beim Entwickeln.
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+        *(['rest_framework.renderers.BrowsableAPIRenderer'] if DEBUG else []),
+    ],
+    'DEFAULT_PARSER_CLASSES': [
+        'rest_framework.parsers.JSONParser',
+    ],
+}
+
+
+# Sicherheit: Cookies und Reverse Proxy (Issue #12, Entscheidung zu #5)
+# https://docs.djangoproject.com/en/5.2/topics/security/
+
+# Cookies nur über HTTPS senden. Standard: an, außer im DEBUG-Modus, weil
+# der lokale Entwicklungsserver nur HTTP kann.
+SESSION_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', str(not DEBUG))
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
+# Das Sitzungscookie ist für JavaScript nicht lesbar (Django-Standard).
+# Das CSRF-Cookie muss das Frontend lesen können, um den Header
+# X-CSRFToken zu setzen, daher bleibt CSRF_COOKIE_HTTPONLY auf False.
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = False
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+# Vollständige Adressen inkl. Schema, z. B. https://lernplattform.schule.at
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
+# nginx beendet TLS und meldet das ursprüngliche Schema im Header
+# X-Forwarded-Proto. Nur einschalten, wenn nginx diesen Header immer selbst
+# setzt (überschreibt), sonst könnte ein Client ihn fälschen.
+if env_bool('DJANGO_BEHIND_PROXY'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'

@@ -1,3 +1,9 @@
-"""REST-Schnittstelle zum Frontend. Die Endpunkte folgen in #14."""
+"""REST-Schnittstelle zum Frontend. Weitere Endpunkte folgen in #13 und #14."""
 
-urlpatterns = []
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path('auth/csrf/', views.CsrfView.as_view(), name='csrf'),
+]
