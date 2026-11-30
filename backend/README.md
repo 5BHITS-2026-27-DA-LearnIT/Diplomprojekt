@@ -1,0 +1,52 @@
+# Backend (Django + Django REST Framework)
+
+## Lokal starten
+
+```powershell
+cd backend
+.venv\Scripts\activate
+pip install -r requirements.txt
+$env:DJANGO_SECRET_KEY='lokal-nur-zum-testen'; $env:DJANGO_DEBUG='True'
+python manage.py migrate
+python manage.py runserver
+```
+
+Ohne `POSTGRES_DB` läuft lokal SQLite. Alle Umgebungsvariablen stehen in [.env.example](.env.example).
+
+Tests: `python manage.py test`
+
+## Grundregeln der API (#12)
+
+- **Anmeldung:** Django-Sitzung (SessionAuthentication). Frontend und API laufen unter derselben Adresse (Entscheidung zu #5), daher kein CORS und keine Tokens.
+- **Zugriff:** Global gilt `IsAuthenticated`. Ohne Anmeldung antwortet die API mit `403`. Ausnahmen (z. B. Login, CSRF) werden pro View mit `AllowAny` gesetzt.
+- **CSRF:** POST, PUT, PATCH und DELETE brauchen den Header `X-CSRFToken`.
+- **Eigene Daten:** Jede View mit benutzerbezogenen Daten (Lernergebnisse, Testversuche, Wiederholungsstatus) erbt von `OwnedByUserMixin` ([api/mixins.py](api/mixins.py)). Der Besitzer kommt immer aus der Sitzung, nie aus den Anfragedaten.
+- **Format:** Nur JSON. Die HTML-Ansicht von DRF gibt es nur bei `DJANGO_DEBUG=True`. Fehler im Standardformat von DRF (`{"detail": "..."}` bzw. Fehler pro Feld), siehe #2.
+
+## Endpunkte
+
+| Methode | Pfad | Anmeldung | Zweck |
+|---|---|---|---|
+| GET | `/api/auth/csrf/` | nein | Setzt das Cookie `csrftoken`, Antwort `204` |
+
+Weitere Endpunkte folgen in #13 (Login/Logout) und #14.
+
+## Hinweise für das Frontend (Jakob, #21, #24)
+
+1. Beim Start der App einmal `GET /api/auth/csrf/` aufrufen.
+2. Bei POST, PUT, PATCH und DELETE den Wert des Cookies `csrftoken` im Header `X-CSRFToken` mitschicken.
+3. Anfragen mit Cookies senden (bei `fetch` ist das bei gleicher Adresse Standard: `credentials: 'same-origin'`).
+4. Im Vite-Dev-Server `/api` auf `http://localhost:8000` weiterleiten (`server.proxy`), damit auch beim Entwickeln nur eine Adresse verwendet wird.
+5. `403` ohne Anmeldung → zur Login-Seite.
+
+## Hinweise für die Infrastruktur (Jai, #28, #29)
+
+- In Produktion setzen: `DJANGO_ALLOWED_HOSTS=<domain>` und `DJANGO_CSRF_TRUSTED_ORIGINS=https://<domain>`.
+- `DJANGO_BEHIND_PROXY=True` nur setzen, wenn nginx den Header `X-Forwarded-Proto` **immer selbst setzt** (`proxy_set_header X-Forwarded-Proto $scheme;`). Sonst könnte ein Client ihn fälschen.
+- Weiterleitung von HTTP auf HTTPS und HSTS macht nginx, nicht Django. `manage.py check --deploy` meldet deshalb absichtlich die Warnungen `security.W004` und `security.W008`.
+- nginx: `/` → React-Build (Fallback auf `index.html`), `/api/`, `/admin/`, `/static/` → Gunicorn.
+
+## Offen
+
+- Begrenzung der Login-Versuche (Throttling) kommt mit dem Login in #13.
+- Datenmodelle nach dem Prototyp in [database/prototype/](../database/prototype/) folgen in #11.
