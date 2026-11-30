@@ -2,6 +2,7 @@
 
 **Projekt:** LearnIT – Diplomarbeit 5BHITS 2026/27
 **Issues:** Repo `Diplomarbeit`, alle offenen Issues mit mehreren Zuständigen
+**Abgeglichen mit:** Vorfeldanalysen (Berger, Kumar, Moldovan, Gemeinsam) und Figma „Lernplattform Wireframes“
 
 Datum: ______________
 
@@ -14,14 +15,23 @@ Ankreuzen: `[ ]` zu `[x]` ändern.
 ## #5 Auslieferung Frontend/API: gleiche Adresse oder getrennt?
 *Zuständig: Jai, Luca, Jakob. Hängt mit #24 (Build/Deployment) zusammen.*
 
-- [ ] **Gleiche Adresse:** nginx liefert das Frontend und `/api` unter einer Domain aus. Login über Session + CSRF, kein CORS nötig (Empfehlung).
+- [x] **Gleiche Adresse:** nginx liefert das Frontend und `/api` unter einer Domain aus. Login über Session + CSRF, kein CORS nötig.
 - [ ] **Getrennte Adressen:** Login über Token, CORS muss eingerichtet werden.
 
 Frontend wird ausgeliefert als:
-- [ ] Statischer Build, den nginx ausliefert
+- [x] Statischer Build, den nginx ausliefert
 - [ ] Eigener Container mit Node-Server
 
-Notizen: ____________________________________________
+**Begründung:**
+- Architekturbild (Kumar): ein nginx mit HTTPS als einziger Eingang, kein eigener Frontend-Server.
+- VFA Moldovan: Session-Login ist vorgesehen, „sofern Frontend und API unter derselben Adresse ausgeliefert werden“.
+- Session-Cookie (HttpOnly) ist für JavaScript nicht lesbar und damit sicherer als ein Token im Browser-Speicher.
+- Kein CORS und nur ein TLS-Zertifikat (#29).
+
+**Aufgaben daraus:**
+- **Jai (#28, #29):** nginx: `/` → React-Build (Fallback auf `index.html`), `/api/`, `/admin/`, `/static/` → Gunicorn. Frontend-Build per mehrstufigem Docker-Build (Node baut, nginx bekommt nur das Ergebnis).
+- **Jakob (#24, #21):** Im Vite-Dev-Server `/api` auf `localhost:8000` weiterleiten. Bei POST/PUT/PATCH/DELETE das Cookie `csrftoken` als Header `X-CSRFToken` mitschicken.
+- **Luca (#12, #13):** SessionAuthentication in DRF, Endpunkt zum Setzen des CSRF-Cookies, in Produktion `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `CSRF_TRUSTED_ORIGINS`.
 
 ---
 
@@ -45,21 +55,23 @@ Wo wird der Vertrag abgelegt?
 - [x] Automatisch erzeugtes OpenAPI-Schema (#15), Jakob erzeugt daraus die TypeScript-Typen (#23)
 - [ ] Zusätzlich eine kurze Doku im Repo
 
-Notizen: ____________________________________________
+**Abgleich:** Passt zu den VFAs von Berger (OpenAPI, TanStack Query) und Moldovan. Wegen #5 kommt ein Endpunkt für das CSRF-Cookie dazu.
 
 ---
 
 ## #3 Algorithmus für Lernkarten
 *Zuständig: Luca, Jai, Abstimmung mit Jakob. Legt fest, wie viele Bewertungsbuttons das Frontend hat.*
 
-- [x] **SM-2** für den Meilenstein (Bewertung 0–5),
+- [x] **SM-2** für den Meilenstein (Bewertung 0–5)
 - [ ] **FSRS** gleich von Anfang an (4 Stufen), Version: ______________
 
 Buttons im Frontend:
 - [ ] Alle 6 Stufen (0–5) als einzelne Buttons
 - [ ] Weniger Buttons, die auf SM-2-Werte abgebildet werden: ______________
 
-Notizen: ____________________________________________
+**⚠️ Widerspruch:** Figma zeigt **4 Buttons** („Nochmal“ = Taste 1, „Schwer“ = Taste 2, Taste 3 ohne Beschriftung, „Leicht“ = Taste 4). Die VFA Berger lobt ebenfalls die 4 Buttons von Anki. SM-2 rechnet aber mit 0–5.
+
+**Empfehlung:** SM-2 behalten und „Weniger Buttons“ ankreuzen, mit 4 Buttons: Nochmal = 0, Schwer = 3, Gut = 4, Leicht = 5. Taste 3 in Figma mit „Gut“ beschriften.
 
 ---
 
@@ -84,7 +96,11 @@ Was passiert, wenn ein Benutzer gelöscht wird?
 - [ ] Seine Daten werden anonymisiert
 - [x] Erst nach Rücksprache mit Betreuern (#7)
 
-Notizen: ____________________________________________
+**Abgleich:**
+- Wiederholungsstatus nur für Lernkarten: passt zu den VFAs Moldovan und Kumar.
+- **Zwei getrennte Modelle:** Die VFAs Moldovan und Kumar beschreiben noch *ein* Lernergebnis (gehört zu Lernkarte *oder* Testaufgabe). Entitätentabellen in beiden VFAs, ER-Diagramm (#30) und Modellliste (#11) anpassen.
+- **⚠️ Widerspruch Gamification:** VFA Berger: „Es werden Punkte, Level, Abzeichen und ein Streak umgesetzt.“ Figma zeigt XP, Level, Streak, Abzeichen und „Ausgleich frei“ auf Start und Profil. Klären, ob gemeint ist: **„nicht im Meilenstein, später“**. Dann bleibt offen, ob gespeichert oder berechnet wird.
+- **Löschen:** VFA Kumar legt bereits „werden mitgelöscht“ fest, VFA Moldovan „mitgelöscht oder anonymisiert“. Bis zur Antwort der Betreuer den Satz bei Kumar offen formulieren.
 
 ---
 
@@ -95,7 +111,13 @@ Notizen: ____________________________________________
 - [ ] Ranglisten nur mit Zustimmung der Schüler
 - [x] Ranglisten ohne Namen (anonym)
 
-Notizen: ____________________________________________
+**⚠️ Widerspruch:** VFA Berger und Beschreibung von Issue #6: „Auf Ranglisten wird zumindest am Anfang verzichtet.“ Figma enthält keine Rangliste.
+
+**Folgen, wenn es bei „anonym“ bleibt:**
+- VFA Berger anpassen.
+- Backend: Zugriffsregeln um Pseudonyme erweitern (VFA Moldovan, Datenschutz).
+- Frontend: Ansicht für die Rangliste in Figma ergänzen.
+- Frage an die Betreuer mitnehmen (#7).
 
 ---
 
@@ -106,8 +128,9 @@ Fragen, die mitgenommen werden:
 - [ ] Wer ist Verantwortlicher im Sinne der DSGVO?
 - [ ] Auf welcher Rechtsgrundlage werden die Daten verarbeitet?
 - [ ] Wie lange werden die Daten aufbewahrt?
-- [ ] Löschen oder Anonymisieren von Benutzern (aus #4)
-- [ ] Ranglisten erlaubt? (aus #6)
+- [x] Löschen oder Anonymisieren von Benutzern (aus #4, dort an Betreuer verwiesen)
+- [x] Ranglisten erlaubt? (aus #6, anonyme Rangliste gewählt)
+- [ ] Dürfen Lehrkräfte Lernergebnisse einzelner Schüler sehen? (offen laut VFA Moldovan)
 
 Termin mit Johannes Fischer / Franz Schweiberer:
 - [ ] Vereinbart am: ______________
@@ -124,7 +147,8 @@ Antworten: ____________________________________________
 - [ ] „Benutzer:innen“ / „Lernende“
 - [ ] Andere Variante: ______________
 
-Notizen: ____________________________________________
+**Abgleich:** VFA Berger, VFA Moldovan und der gemeinsame Teil verwenden „Schüler“, die VFA Kumar verwendet „Lernende“ bzw. „Schüler und Schülerinnen“.
+**Empfehlung:** „Benutzer“ / „Schüler“, dann nur die VFA Kumar anpassen.
 
 ---
 
@@ -143,5 +167,12 @@ Was fehlt noch: ____________________________________________
 | Aufgabe | Zuständig | Bis |
 |---|---|---|
 | Entscheidungen als Kommentar in die Issues schreiben und Issues schließen | | |
-| | | |
-| | | |
+| #3: Anzahl der Buttons festlegen, Taste 3 in Figma beschriften | Jakob, Luca | |
+| #4: Gamification klären („nicht im Meilenstein“?) | Jakob, Luca | |
+| #4: Lernergebnis-Tabelle in VFAs, ER-Diagramm (#30) und #11 anpassen | Jai, Luca | |
+| #4: Löschregel in VFA Kumar offen formulieren | Jai | |
+| #5: nginx-Konfiguration und Frontend-Build (#28, #29, #24) | Jai, Jakob | |
+| #5: Session-Login und CSRF-Endpunkt (#12, #13) | Luca | |
+| #6: Ranglisten final klären, ggf. VFA Berger anpassen | Jakob, Luca | |
+| #7: Termin mit Betreuern vereinbaren | Luca | |
+| #8: Begriff wählen, VFAs vereinheitlichen | alle | |

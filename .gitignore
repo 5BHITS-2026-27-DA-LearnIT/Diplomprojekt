@@ -71,3 +71,6 @@ backups/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Prototyp-Datenbank (wird mit database/prototype/create_db.py erzeugt)
+database/prototype/learnit.db
