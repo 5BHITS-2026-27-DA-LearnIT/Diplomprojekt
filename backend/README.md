@@ -34,12 +34,23 @@ Tests: `python manage.py test`
 | POST | `/api/auth/login/` | nein (CSRF nötig) | `{"username", "password"}` → Benutzer (`200`), falsch → `400` |
 | POST | `/api/auth/logout/` | ja | Beendet die Sitzung, Antwort `204` |
 | GET | `/api/auth/me/` | ja | Angemeldeter Benutzer, sonst `403` |
+| GET | `/api/learning-units/` | ja | Veröffentlichte Lerninhalte (Themen) mit `card_count` und `due_count` |
+| GET | `/api/learning-units/{id}/` | ja | Ein Lerninhalt |
+| GET | `/api/learning-units/{id}/flashcards/` | ja | Alle Karten eines Lerninhalts |
+| GET | `/api/flashcards/due/` | ja | Fällige Karten, optional `?learning_unit={id}` |
+| POST | `/api/flashcards/{id}/review/` | ja | Bewertung `{"rating": 0–5, "response_time_ms"?}` → nächster Termin (`201`) |
 
 Benutzer-Antwort: `{"id", "username", "first_name", "last_name", "email", "role"}` mit `role` = `student`, `teacher` oder `admin`.
 
 Falsche Anmeldedaten: `400` mit `{"non_field_errors": ["Benutzername oder Passwort falsch."]}`. Zu viele Versuche (Standard 10 pro Minute je IP-Adresse): `429`.
 
-Weitere Endpunkte folgen in #14.
+### Lernen (#14)
+
+- **Fällig** sind Karten, deren Wiederholungstermin erreicht ist (älteste zuerst), danach **neue Karten** (noch nie bewertet) bis zum Tageslimit `DJANGO_NEW_CARDS_PER_DAY` (Standard 20).
+- **Bewertung** nach SM-2: `0` = gar nicht gewusst … `5` = perfekt. Unter 3 beginnt die Karte von vorne (morgen wieder fällig). Antwort: `{"flashcard", "next_review", "interval_days", "repetitions"}`.
+- Bei 4 Buttons im Frontend (Protokoll #3, noch offen) empfohlen: Nochmal = 0, Schwer = 3, Gut = 4, Leicht = 5.
+- Nur veröffentlichte Lerninhalte sind sichtbar, sonst `404`. Lernstand und Ergebnisse gelten immer für den angemeldeten Benutzer.
+- Aufbau: SM-2-Rechnung in [adaptive/sm2.py](adaptive/sm2.py), Ablauf (Ergebnis speichern, Status berechnen und speichern, eine Transaktion) in [progress/services.py](progress/services.py), die App `api` ruft nur auf.
 
 ## Hinweise für das Frontend (Jakob, #21, #24)
 

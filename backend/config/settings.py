@@ -218,6 +218,10 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 
+# Lernen (Issue #14): Höchstzahl neuer Karten pro Benutzer und Tag.
+NEW_CARDS_PER_DAY = int(env('DJANGO_NEW_CARDS_PER_DAY', '20'))
+
+
 # Sicherheit: Cookies und Reverse Proxy (Issue #12, Entscheidung zu #5)
 # https://docs.djangoproject.com/en/5.2/topics/security/
 
