@@ -46,7 +46,26 @@ Weitere Endpunkte folgen in #13 (Login/Logout) und #14.
 - Weiterleitung von HTTP auf HTTPS und HSTS macht nginx, nicht Django. `manage.py check --deploy` meldet deshalb absichtlich die Warnungen `security.W004` und `security.W008`.
 - nginx: `/` → React-Build (Fallback auf `index.html`), `/api/`, `/admin/`, `/static/` → Gunicorn.
 
+## Datenmodell (#11)
+
+Die Modelle folgen dem DB-Prototyp v2 in [database/prototype/](../database/prototype/), mit denselben Tabellennamen. Die Gamification-Tabellen sind noch nicht umgesetzt (Protokoll: „vorerst keine Gamification“).
+
+| App | Modelle |
+|---|---|
+| accounts | `User` (mit `role`: student/teacher/admin, `ad_guid`) |
+| content | `LearningUnit`, `Flashcard`, `Media` |
+| assessments | `Test`, `Task`, `TaskMedia`, `Attempt` |
+| progress | `CardResult`, `TaskResult`, `ReviewState`, `CardBookmark`, `KnowledgeState`, `TaskDifficulty` |
+
+Regeln, die die Datenbank absichert:
+
+- Ein Wiederholungsstatus je Benutzer und Lernkarte, Bewertung nur 0–5 (SM-2).
+- Benutzer mit Lerndaten können nicht gelöscht werden (`RESTRICT`), bis geklärt ist, ob gelöscht oder anonymisiert wird (Protokoll #4, #7).
+- Lernkarten mit Ergebnissen und Lerninhalte mit Tests können nicht gelöscht werden.
+
+Hochgeladene Dateien landen in `DJANGO_MEDIA_ROOT` und werden in Produktion von nginx unter `/media/` ausgeliefert.
+
 ## Offen
 
 - Begrenzung der Login-Versuche (Throttling) kommt mit dem Login in #13.
-- Datenmodelle nach dem Prototyp in [database/prototype/](../database/prototype/) folgen in #11.
+- Migrationen wurden bisher nur mit SQLite getestet, noch nicht mit PostgreSQL.

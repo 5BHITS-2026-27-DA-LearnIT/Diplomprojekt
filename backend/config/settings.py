@@ -168,6 +168,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Hochgeladene Dateien (Bilder zu Lernkarten und Testaufgaben).
+# In Docker ein Volume, das nginx unter /media/ ausliefert.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = Path(env('DJANGO_MEDIA_ROOT', str(BASE_DIR / 'media')))
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
