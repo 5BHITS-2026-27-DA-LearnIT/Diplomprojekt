@@ -1,11 +1,21 @@
+import { Routes, Route } from 'react-router-dom'
+import Layout from './components/Layout'
+import Start from './pages/Start'
+import Lernen from './pages/Lernen'
+import Tests from './pages/Tests'
+import Fortschritt from './pages/Fortschritt'
+import Profil from './pages/Profil'
+ 
 export default function App() {
   return (
-    <main className="p-6">
-      <h1 className="text-title text-primary-dark">Lernplattform</h1>
-      <p className="text-body">Tailwind und die Figma-Farben funktionieren.</p>
-      <button className="mt-4 h-14 rounded-xl border border-ink bg-primary px-6 font-semibold">
-        Test-Button
-      </button>
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Start />} />
+        <Route path="lernen" element={<Lernen />} />
+        <Route path="tests" element={<Tests />} />
+        <Route path="fortschritt" element={<Fortschritt />} />
+        <Route path="profil" element={<Profil />} />
+      </Route>
+    </Routes>
   )
 }
