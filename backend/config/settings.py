@@ -168,6 +168,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Hochgeladene Dateien (Bilder zu Lernkarten und Testaufgaben).
+# In Docker ein Volume, das nginx unter /media/ ausliefert.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = Path(env('DJANGO_MEDIA_ROOT', str(BASE_DIR / 'media')))
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -195,7 +200,22 @@ REST_FRAMEWORK = {
     'DEFAULT_PARSER_CLASSES': [
         'rest_framework.parsers.JSONParser',
     ],
+    # Begrenzung der Login-Versuche je IP-Adresse gegen Passwort-Raten (#13).
+    # Der Zähler liegt im Cache (Standard: Arbeitsspeicher je Prozess).
+    'DEFAULT_THROTTLE_RATES': {
+        'login': env('DJANGO_LOGIN_RATE', '10/min'),
+    },
 }
+
+
+# Anmeldung (Issue #13)
+# Login läuft über django.contrib.auth.authenticate(). Für das Active
+# Directory wird später django-auth-ldap vor dem ModelBackend ergänzt;
+# die API bleibt dabei gleich. Das ModelBackend bleibt für lokale Konten
+# (Testkonten, Notfallzugang Administration).
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+]
 
 
 # Sicherheit: Cookies und Reverse Proxy (Issue #12, Entscheidung zu #5)
@@ -222,6 +242,9 @@ CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 # setzt (überschreibt), sonst könnte ein Client ihn fälschen.
 if env_bool('DJANGO_BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # Echte Client-IP für die Login-Begrenzung aus X-Forwarded-For (ein
+    # Proxy davor). Sonst hätten alle Anfragen die IP von nginx.
+    REST_FRAMEWORK['NUM_PROXIES'] = 1
 
 X_FRAME_OPTIONS = 'DENY'
 SECURE_CONTENT_TYPE_NOSNIFF = True

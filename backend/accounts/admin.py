@@ -1,6 +1,16 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
 from .models import User
 
-admin.site.register(User, UserAdmin)
+
+@admin.register(User)
+class UserAdmin(DjangoUserAdmin):
+    list_display = ('username', 'first_name', 'last_name', 'role', 'is_active', 'is_staff')
+    list_filter = ('role', 'is_active', 'is_staff')
+    fieldsets = DjangoUserAdmin.fieldsets + (
+        ('Lernplattform', {'fields': ('role', 'ad_guid')}),
+    )
+    add_fieldsets = DjangoUserAdmin.add_fieldsets + (
+        ('Lernplattform', {'fields': ('role',)}),
+    )

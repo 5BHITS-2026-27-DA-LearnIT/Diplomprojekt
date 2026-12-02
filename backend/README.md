@@ -8,8 +8,11 @@ cd backend
 pip install -r requirements.txt
 $env:DJANGO_SECRET_KEY='lokal-nur-zum-testen'; $env:DJANGO_DEBUG='True'
 python manage.py migrate
+python manage.py create_test_accounts --password <passwort>
 python manage.py runserver
 ```
+
+`create_test_accounts` legt die Testkonten `schueler1`–`schueler3` (Schüler), `lehrer1` (Lehrkraft) und `admin1` (Administrator, darf in `/admin/`) mit demselben Passwort an. Mehrfach ausführbar.
 
 Ohne `POSTGRES_DB` läuft lokal SQLite. Alle Umgebungsvariablen stehen in [.env.example](.env.example).
 
@@ -28,8 +31,15 @@ Tests: `python manage.py test`
 | Methode | Pfad | Anmeldung | Zweck |
 |---|---|---|---|
 | GET | `/api/auth/csrf/` | nein | Setzt das Cookie `csrftoken`, Antwort `204` |
+| POST | `/api/auth/login/` | nein (CSRF nötig) | `{"username", "password"}` → Benutzer (`200`), falsch → `400` |
+| POST | `/api/auth/logout/` | ja | Beendet die Sitzung, Antwort `204` |
+| GET | `/api/auth/me/` | ja | Angemeldeter Benutzer, sonst `403` |
 
-Weitere Endpunkte folgen in #13 (Login/Logout) und #14.
+Benutzer-Antwort: `{"id", "username", "first_name", "last_name", "email", "role"}` mit `role` = `student`, `teacher` oder `admin`.
+
+Falsche Anmeldedaten: `400` mit `{"non_field_errors": ["Benutzername oder Passwort falsch."]}`. Zu viele Versuche (Standard 10 pro Minute je IP-Adresse): `429`.
+
+Weitere Endpunkte folgen in #14.
 
 ## Hinweise für das Frontend (Jakob, #21, #24)
 
@@ -38,15 +48,39 @@ Weitere Endpunkte folgen in #13 (Login/Logout) und #14.
 3. Anfragen mit Cookies senden (bei `fetch` ist das bei gleicher Adresse Standard: `credentials: 'same-origin'`).
 4. Im Vite-Dev-Server `/api` auf `http://localhost:8000` weiterleiten (`server.proxy`), damit auch beim Entwickeln nur eine Adresse verwendet wird.
 5. `403` ohne Anmeldung → zur Login-Seite.
+6. **Nach dem Login das Cookie `csrftoken` neu lesen.** Django erneuert das Token beim Login, das alte gilt dann nicht mehr.
 
 ## Hinweise für die Infrastruktur (Jai, #28, #29)
 
 - In Produktion setzen: `DJANGO_ALLOWED_HOSTS=<domain>` und `DJANGO_CSRF_TRUSTED_ORIGINS=https://<domain>`.
 - `DJANGO_BEHIND_PROXY=True` nur setzen, wenn nginx den Header `X-Forwarded-Proto` **immer selbst setzt** (`proxy_set_header X-Forwarded-Proto $scheme;`). Sonst könnte ein Client ihn fälschen.
 - Weiterleitung von HTTP auf HTTPS und HSTS macht nginx, nicht Django. `manage.py check --deploy` meldet deshalb absichtlich die Warnungen `security.W004` und `security.W008`.
-- nginx: `/` → React-Build (Fallback auf `index.html`), `/api/`, `/admin/`, `/static/` → Gunicorn.
+- nginx: `/` → React-Build (Fallback auf `index.html`), `/api/`, `/admin/` → Gunicorn, `/media/` → Volume aus `DJANGO_MEDIA_ROOT`.
+- Mit `DJANGO_BEHIND_PROXY=True` nimmt die Login-Begrenzung die Client-IP aus `X-Forwarded-For`. nginx braucht dafür `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- Testkonten im Container: `docker compose exec <backend> python manage.py create_test_accounts` mit `DJANGO_TEST_ACCOUNT_PASSWORD` in der `.env`.
+
+## Datenmodell (#11)
+
+Die Modelle folgen dem DB-Prototyp v2 in [database/prototype/](../database/prototype/), mit denselben Tabellennamen. Die Gamification-Tabellen sind noch nicht umgesetzt (Protokoll: „vorerst keine Gamification“).
+
+| App | Modelle |
+|---|---|
+| accounts | `User` (mit `role`: student/teacher/admin, `ad_guid`) |
+| content | `LearningUnit`, `Flashcard`, `Media` |
+| assessments | `Test`, `Task`, `TaskMedia`, `Attempt` |
+| progress | `CardResult`, `TaskResult`, `ReviewState`, `CardBookmark`, `KnowledgeState`, `TaskDifficulty` |
+
+Regeln, die die Datenbank absichert:
+
+- Ein Wiederholungsstatus je Benutzer und Lernkarte, Bewertung nur 0–5 (SM-2).
+- Benutzer mit Lerndaten können nicht gelöscht werden (`RESTRICT`), bis geklärt ist, ob gelöscht oder anonymisiert wird (Protokoll #4, #7).
+- Lernkarten mit Ergebnissen und Lerninhalte mit Tests können nicht gelöscht werden.
+
+Hochgeladene Dateien landen in `DJANGO_MEDIA_ROOT` und werden in Produktion von nginx unter `/media/` ausgeliefert.
 
 ## Offen
 
-- Begrenzung der Login-Versuche (Throttling) kommt mit dem Login in #13.
-- Datenmodelle nach dem Prototyp in [database/prototype/](../database/prototype/) folgen in #11.
+- Die Login-Begrenzung zählt im Arbeitsspeicher je Gunicorn-Prozess. Bei mehreren Prozessen sind es entsprechend mehr Versuche. Für den Prototyp reicht das, später gemeinsamen Cache prüfen.
+- Active Directory (django-auth-ldap) kommt nach dem Meilenstein: Backend in `AUTHENTICATION_BACKENDS` vor `ModelBackend` eintragen, die API bleibt gleich.
+- `/static/` für den Django-Admin: `STATIC_ROOT` und `collectstatic` fehlen noch (gehört zu #28).
+- Migrationen wurden bisher nur mit SQLite getestet, noch nicht mit PostgreSQL.
