@@ -52,6 +52,14 @@ Falsche Anmeldedaten: `400` mit `{"non_field_errors": ["Benutzername oder Passwo
 - Nur veröffentlichte Lerninhalte sind sichtbar, sonst `404`. Lernstand und Ergebnisse gelten immer für den angemeldeten Benutzer.
 - Aufbau: SM-2-Rechnung in [adaptive/sm2.py](adaptive/sm2.py), Ablauf (Ergebnis speichern, Status berechnen und speichern, eine Transaktion) in [progress/services.py](progress/services.py), die App `api` ruft nur auf.
 
+## OpenAPI-Schema (#15)
+
+Der API-Vertrag (#2) wird aus dem Code erzeugt und liegt als [openapi.yaml](openapi.yaml) im Repo.
+
+- **Nach jeder Änderung an der API neu erzeugen:** `python manage.py spectacular --validate --fail-on-warn --file openapi.yaml`. Ein Test schlägt fehl, wenn die Datei veraltet ist.
+- **Im laufenden Server:** `/api/schema/` (YAML, `?format=json` für JSON) und `/api/docs/` (Swagger-Oberfläche zum Ausprobieren). Bei `DJANGO_DEBUG=True` frei zugänglich, sonst nur angemeldet.
+- Die Swagger-Oberfläche lädt ihre Skripte von cdn.jsdelivr.net, braucht also Internet.
+
 ## Hinweise für das Frontend (Jakob, #21, #24)
 
 1. Beim Start der App einmal `GET /api/auth/csrf/` aufrufen.
@@ -60,6 +68,7 @@ Falsche Anmeldedaten: `400` mit `{"non_field_errors": ["Benutzername oder Passwo
 4. Im Vite-Dev-Server `/api` auf `http://localhost:8000` weiterleiten (`server.proxy`), damit auch beim Entwickeln nur eine Adresse verwendet wird.
 5. `403` ohne Anmeldung → zur Login-Seite.
 6. **Nach dem Login das Cookie `csrftoken` neu lesen.** Django erneuert das Token beim Login, das alte gilt dann nicht mehr.
+7. **TypeScript-Typen (#23)** aus [openapi.yaml](openapi.yaml) erzeugen, z. B. mit openapi-typescript: `npx openapi-typescript ../backend/openapi.yaml -o src/api/schema.d.ts`. Die Typen heißen dort wie im Schema (`LearningUnit`, `Flashcard`, `DueFlashcard`, `ReviewRequest`, `ReviewResult`, `User`).
 
 ## Hinweise für die Infrastruktur (Jai, #28, #29)
 

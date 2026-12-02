@@ -3,6 +3,8 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
@@ -36,6 +38,10 @@ class CsrfView(APIView):
 
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        summary='CSRF-Cookie setzen',
+        responses={204: OpenApiResponse(description='Cookie csrftoken gesetzt')},
+    )
     def get(self, request):
         return Response(status=204)
 
@@ -55,6 +61,16 @@ class LoginView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
 
+    @extend_schema(
+        summary='Anmelden',
+        request=LoginSerializer,
+        responses={
+            200: UserSerializer,
+            400: OpenApiResponse(description='Benutzername oder Passwort falsch'),
+            403: OpenApiResponse(description='CSRF-Token fehlt'),
+            429: OpenApiResponse(description='Zu viele Versuche'),
+        },
+    )
     def post(self, request):
         serializer = LoginSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
@@ -66,6 +82,10 @@ class LoginView(APIView):
 class LogoutView(APIView):
     """``POST /api/auth/logout/``: beendet die Sitzung."""
 
+    @extend_schema(
+        summary='Abmelden', request=None,
+        responses={204: OpenApiResponse(description='Sitzung beendet')},
+    )
     def post(self, request):
         logout(request)
         return Response(status=204)
@@ -74,6 +94,7 @@ class LogoutView(APIView):
 class MeView(APIView):
     """``GET /api/auth/me/``: der angemeldete Benutzer, sonst 403."""
 
+    @extend_schema(summary='Angemeldeter Benutzer', responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(request.user).data)
 
@@ -131,6 +152,15 @@ class DueFlashcardsView(generics.ListAPIView):
 
     serializer_class = DueFlashcardSerializer
     pagination_class = None
+    queryset = LearningUnit.objects.none()  # nur für das OpenAPI-Schema
+
+    @extend_schema(
+        summary='Fällige Karten',
+        parameters=[OpenApiParameter(
+            'learning_unit', OpenApiTypes.INT, description='Nur Karten dieses Lerninhalts')],
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         unit = None
@@ -148,6 +178,11 @@ class FlashcardReviewView(APIView):
     Speichert das Lernergebnis und plant mit SM-2 die nächste Wiederholung.
     """
 
+    @extend_schema(
+        summary='Karte bewerten',
+        request=ReviewSerializer,
+        responses={201: ReviewResultSerializer, 404: OpenApiResponse(description='Karte unbekannt')},
+    )
     def post(self, request, pk):
         flashcard = get_object_or_404(services.published_flashcards(), pk=pk)
         serializer = ReviewSerializer(data=request.data)
