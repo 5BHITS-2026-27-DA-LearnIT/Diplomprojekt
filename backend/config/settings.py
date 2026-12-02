@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
     # Eigene Apps. Abhängigkeiten nur in eine Richtung:
     # accounts, content, adaptive -> keine
     # assessments -> accounts, content
@@ -205,6 +206,30 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'login': env('DJANGO_LOGIN_RATE', '10/min'),
     },
+    # OpenAPI-Schema aus dem Code erzeugen (#15).
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+
+# OpenAPI-Schema (Issue #15, API-Vertrag aus #2)
+# Erzeugen:  python manage.py spectacular --file openapi.yaml
+# Das Frontend erzeugt daraus die TypeScript-Typen (#23).
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'LearnIT API',
+    'DESCRIPTION': (
+        'REST-Schnittstelle der Lernplattform. Anmeldung über die Django-Sitzung; '
+        'POST, PUT, PATCH und DELETE brauchen den Header X-CSRFToken.'
+    ),
+    'VERSION': '0.1.0',
+    'SCHEMA_PATH_PREFIX': '/api/',
+    'SERVE_INCLUDE_SCHEMA': False,
+    # Getrennte Typen für Anfrage und Antwort (z. B. Felder nur in der Antwort).
+    'COMPONENT_SPLIT_REQUEST': True,
+    # Schema und Swagger-Oberfläche beim Entwickeln frei, sonst nur angemeldet.
+    'SERVE_PERMISSIONS': [
+        'rest_framework.permissions.AllowAny' if DEBUG
+        else 'rest_framework.permissions.IsAuthenticated',
+    ],
 }
 
 
@@ -216,6 +241,10 @@ REST_FRAMEWORK = {
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
+
+
+# Lernen (Issue #14): Höchstzahl neuer Karten pro Benutzer und Tag.
+NEW_CARDS_PER_DAY = int(env('DJANGO_NEW_CARDS_PER_DAY', '20'))
 
 
 # Sicherheit: Cookies und Reverse Proxy (Issue #12, Entscheidung zu #5)

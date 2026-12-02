@@ -34,12 +34,31 @@ Tests: `python manage.py test`
 | POST | `/api/auth/login/` | nein (CSRF nötig) | `{"username", "password"}` → Benutzer (`200`), falsch → `400` |
 | POST | `/api/auth/logout/` | ja | Beendet die Sitzung, Antwort `204` |
 | GET | `/api/auth/me/` | ja | Angemeldeter Benutzer, sonst `403` |
+| GET | `/api/learning-units/` | ja | Veröffentlichte Lerninhalte (Themen) mit `card_count` und `due_count` |
+| GET | `/api/learning-units/{id}/` | ja | Ein Lerninhalt |
+| GET | `/api/learning-units/{id}/flashcards/` | ja | Alle Karten eines Lerninhalts |
+| GET | `/api/flashcards/due/` | ja | Fällige Karten, optional `?learning_unit={id}` |
+| POST | `/api/flashcards/{id}/review/` | ja | Bewertung `{"rating": 0–5, "response_time_ms"?}` → nächster Termin (`201`) |
 
 Benutzer-Antwort: `{"id", "username", "first_name", "last_name", "email", "role"}` mit `role` = `student`, `teacher` oder `admin`.
 
 Falsche Anmeldedaten: `400` mit `{"non_field_errors": ["Benutzername oder Passwort falsch."]}`. Zu viele Versuche (Standard 10 pro Minute je IP-Adresse): `429`.
 
-Weitere Endpunkte folgen in #14.
+### Lernen (#14)
+
+- **Fällig** sind Karten, deren Wiederholungstermin erreicht ist (älteste zuerst), danach **neue Karten** (noch nie bewertet) bis zum Tageslimit `DJANGO_NEW_CARDS_PER_DAY` (Standard 20).
+- **Bewertung** nach SM-2: `0` = gar nicht gewusst … `5` = perfekt. Unter 3 beginnt die Karte von vorne (morgen wieder fällig). Antwort: `{"flashcard", "next_review", "interval_days", "repetitions"}`.
+- Bei 4 Buttons im Frontend (Protokoll #3, noch offen) empfohlen: Nochmal = 0, Schwer = 3, Gut = 4, Leicht = 5.
+- Nur veröffentlichte Lerninhalte sind sichtbar, sonst `404`. Lernstand und Ergebnisse gelten immer für den angemeldeten Benutzer.
+- Aufbau: SM-2-Rechnung in [adaptive/sm2.py](adaptive/sm2.py), Ablauf (Ergebnis speichern, Status berechnen und speichern, eine Transaktion) in [progress/services.py](progress/services.py), die App `api` ruft nur auf.
+
+## OpenAPI-Schema (#15)
+
+Der API-Vertrag (#2) wird aus dem Code erzeugt und liegt als [openapi.yaml](openapi.yaml) im Repo.
+
+- **Nach jeder Änderung an der API neu erzeugen:** `python manage.py spectacular --validate --fail-on-warn --file openapi.yaml`. Ein Test schlägt fehl, wenn die Datei veraltet ist.
+- **Im laufenden Server:** `/api/schema/` (YAML, `?format=json` für JSON) und `/api/docs/` (Swagger-Oberfläche zum Ausprobieren). Bei `DJANGO_DEBUG=True` frei zugänglich, sonst nur angemeldet.
+- Die Swagger-Oberfläche lädt ihre Skripte von cdn.jsdelivr.net, braucht also Internet.
 
 ## Hinweise für das Frontend (Jakob, #21, #24)
 
@@ -49,6 +68,7 @@ Weitere Endpunkte folgen in #14.
 4. Im Vite-Dev-Server `/api` auf `http://localhost:8000` weiterleiten (`server.proxy`), damit auch beim Entwickeln nur eine Adresse verwendet wird.
 5. `403` ohne Anmeldung → zur Login-Seite.
 6. **Nach dem Login das Cookie `csrftoken` neu lesen.** Django erneuert das Token beim Login, das alte gilt dann nicht mehr.
+7. **TypeScript-Typen (#23)** aus [openapi.yaml](openapi.yaml) erzeugen, z. B. mit openapi-typescript: `npx openapi-typescript ../backend/openapi.yaml -o src/api/schema.d.ts`. Die Typen heißen dort wie im Schema (`LearningUnit`, `Flashcard`, `DueFlashcard`, `ReviewRequest`, `ReviewResult`, `User`).
 
 ## Hinweise für die Infrastruktur (Jai, #28, #29)
 
