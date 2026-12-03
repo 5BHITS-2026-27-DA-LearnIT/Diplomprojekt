@@ -6,8 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
  
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: {
-    // /api/... an Django weiterleiten, dann braucht es kein CORS
+     server: {
     proxy: { '/api': 'http://localhost:8000' },
   },
   test: {
