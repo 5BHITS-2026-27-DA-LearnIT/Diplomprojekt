@@ -1,0 +1,398 @@
+openapi: 3.0.3
+info:
+  title: LearnIT API
+  version: 0.1.0
+  description: REST-Schnittstelle der Lernplattform. Anmeldung über die Django-Sitzung;
+    POST, PUT, PATCH und DELETE brauchen den Header X-CSRFToken.
+paths:
+  /api/auth/csrf/:
+    get:
+      operationId: auth_csrf_retrieve
+      description: |-
+        Setzt das Cookie ``csrftoken``.
+
+        Das Frontend ruft diesen Endpunkt beim Start auf. Danach liest es das
+        Cookie und schickt den Wert bei POST, PUT, PATCH und DELETE im Header
+        ``X-CSRFToken`` mit. Ohne Anmeldung erreichbar, weil auch der Login
+        selbst ein POST mit CSRF-Token ist.
+      summary: CSRF-Cookie setzen
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: Cookie csrftoken gesetzt
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        ``POST /api/auth/login/`` mit ``{"username": ..., "password": ...}``.
+
+        Antwort: der angemeldete Benutzer. Django erneuert beim Login das
+        CSRF-Token, das Frontend muss das Cookie danach neu lesen.
+      summary: Anmelden
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          description: Benutzername oder Passwort falsch
+        '403':
+          description: CSRF-Token fehlt
+        '429':
+          description: Zu viele Versuche
+  /api/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: '``POST /api/auth/logout/``: beendet die Sitzung.'
+      summary: Abmelden
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Sitzung beendet
+  /api/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      description: '``GET /api/auth/me/``: der angemeldete Benutzer, sonst 403.'
+      summary: Angemeldeter Benutzer
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/flashcards/{id}/review/:
+    post:
+      operationId: flashcards_review_create
+      description: |-
+        ``POST /api/flashcards/{id}/review/``: Bewertung einer Karte abschicken.
+
+        Speichert das Lernergebnis und plant mit SM-2 die nächste Wiederholung.
+      summary: Karte bewerten
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - flashcards
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewResult'
+          description: ''
+        '404':
+          description: Karte unbekannt
+  /api/flashcards/due/:
+    get:
+      operationId: flashcards_due_list
+      description: |-
+        ``GET /api/flashcards/due/``: fällige Karten des angemeldeten Benutzers.
+
+        Optional ``?learning_unit=<id>``. Reihenfolge: zuerst Wiederholungen
+        (älteste zuerst), dann neue Karten bis zum Tageslimit.
+      summary: Fällige Karten
+      parameters:
+      - in: query
+        name: learning_unit
+        schema:
+          type: integer
+        description: Nur Karten dieses Lerninhalts
+      tags:
+      - flashcards
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DueFlashcard'
+          description: ''
+  /api/learning-units/:
+    get:
+      operationId: learning_units_list
+      description: '``GET /api/learning-units/``: veröffentlichte Lerninhalte.'
+      tags:
+      - learning-units
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LearningUnit'
+          description: ''
+  /api/learning-units/{id}/:
+    get:
+      operationId: learning_units_retrieve
+      description: '``GET /api/learning-units/{id}/``: ein veröffentlichter Lerninhalt.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - learning-units
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningUnit'
+          description: ''
+  /api/learning-units/{id}/flashcards/:
+    get:
+      operationId: learning_units_flashcards_list
+      description: '``GET /api/learning-units/{id}/flashcards/``: alle Karten eines
+        Lerninhalts.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - learning-units
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Flashcard'
+          description: ''
+components:
+  schemas:
+    DueFlashcard:
+      type: object
+      description: 'Fällige Karte: die Lernkarte plus Lernstatus des Benutzers.'
+      properties:
+        flashcard:
+          $ref: '#/components/schemas/Flashcard'
+        is_new:
+          type: boolean
+          description: Noch nie bewertet.
+        next_review:
+          type: string
+          format: date-time
+          nullable: true
+          description: Geplanter Termin, bei neuen Karten null.
+      required:
+      - flashcard
+      - is_new
+      - next_review
+    Flashcard:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        learning_unit:
+          type: integer
+          readOnly: true
+          title: Lerninhalt
+        question:
+          type: string
+          readOnly: true
+          title: Frage
+        answer:
+          type: string
+          readOnly: true
+          title: Antwort
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+          readOnly: true
+      required:
+      - answer
+      - id
+      - learning_unit
+      - media
+      - question
+    LearningUnit:
+      type: object
+      description: Lerninhalt (Thema) mit Anzahl Karten und fälligen Karten.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+          title: Titel
+        description:
+          type: string
+          readOnly: true
+          title: Beschreibung
+        card_count:
+          type: integer
+          readOnly: true
+        due_count:
+          type: integer
+          readOnly: true
+          description: Fällige Wiederholungen plus neue Karten (Tageslimit).
+      required:
+      - card_count
+      - description
+      - due_count
+      - id
+      - title
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - password
+      - username
+    Media:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+          title: MIME-Typ
+      required:
+      - mime_type
+      - url
+    ReviewRequest:
+      type: object
+      description: 'Bewertung einer Lernkarte (SM-2: 0 = gar nicht gewusst, 5 = perfekt).'
+      properties:
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 0
+        response_time_ms:
+          type: integer
+          minimum: 0
+          nullable: true
+      required:
+      - rating
+    ReviewResult:
+      type: object
+      properties:
+        flashcard:
+          type: integer
+        next_review:
+          type: string
+          format: date-time
+        interval_days:
+          type: integer
+        repetitions:
+          type: integer
+      required:
+      - flashcard
+      - interval_days
+      - next_review
+      - repetitions
+    RoleEnum:
+      enum:
+      - student
+      - teacher
+      - admin
+      type: string
+      description: |-
+        * `student` - Schüler
+        * `teacher` - Lehrkraft
+        * `admin` - Administrator
+    User:
+      type: object
+      description: Der angemeldete Benutzer, wie ihn das Frontend sieht.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          title: Benutzername
+          description: Erforderlich. 150 Zeichen oder weniger. Nur Buchstaben, Ziffern
+            und @/./+/-/_.
+        first_name:
+          type: string
+          readOnly: true
+          title: Vorname
+        last_name:
+          type: string
+          readOnly: true
+          title: Nachname
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: E-Mail-Adresse
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+          title: Rolle
+      required:
+      - email
+      - first_name
+      - id
+      - last_name
+      - role
+      - username
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
