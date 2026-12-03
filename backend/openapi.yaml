@@ -309,7 +309,13 @@ components:
           type: string
           readOnly: true
           title: MIME-Typ
+        alt:
+          type: string
+          readOnly: true
+          title: Alternativtext
+          description: Beschreibung des Bildes für Screenreader. Leer bei reiner Dekoration.
       required:
+      - alt
       - mime_type
       - url
     ReviewRequest:

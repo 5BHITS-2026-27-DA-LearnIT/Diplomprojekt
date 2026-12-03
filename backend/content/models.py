@@ -65,6 +65,10 @@ class Media(models.Model):
     )
     file = models.FileField('Datei', upload_to='flashcards/')
     mime_type = models.CharField('MIME-Typ', max_length=100)
+    alt = models.CharField(
+        'Alternativtext', max_length=300, blank=True, default='',
+        help_text='Beschreibung des Bildes für Screenreader. Leer bei reiner Dekoration.',
+    )
 
     class Meta:
         db_table = 'content_media'

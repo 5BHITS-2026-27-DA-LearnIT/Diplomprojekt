@@ -53,7 +53,7 @@ class MediaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Media
-        fields = ['url', 'mime_type']
+        fields = ['url', 'mime_type', 'alt']
         read_only_fields = fields
 
 

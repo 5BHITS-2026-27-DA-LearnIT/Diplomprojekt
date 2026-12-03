@@ -9,10 +9,21 @@ pip install -r requirements.txt
 $env:DJANGO_SECRET_KEY='lokal-nur-zum-testen'; $env:DJANGO_DEBUG='True'
 python manage.py migrate
 python manage.py create_test_accounts --password <passwort>
+python manage.py seed_content
 python manage.py runserver
 ```
 
 `create_test_accounts` legt die Testkonten `schueler1`–`schueler3` (Schüler), `lehrer1` (Lehrkraft) und `admin1` (Administrator, darf in `/admin/`) mit demselben Passwort an. Mehrfach ausführbar.
+
+`seed_content` (#16) legt fünf veröffentlichte Lerninhalte mit 28 Lernkarten aus Softwareentwicklung an (Datenstrukturen, HTTP & REST, SQL, Git, Objektorientierung). Die Daten stehen in [content/seed_data.py](content/seed_data.py). Mehrfach ausführbar: Inhalte und Karten werden über `import_key` wiedererkannt und aktualisiert, gelöscht wird nichts.
+
+### Zusammen mit dem Frontend
+
+1. Backend wie oben starten (Port 8000).
+2. Im Ordner `frontend` eine Datei `.env` mit `VITE_API_URL=/api` und `VITE_USE_MOCKS=false` anlegen, dann `npm run dev` (Port 5173). Vite leitet `/api` an Django weiter.
+3. Unter `http://localhost:5173` mit `schueler1` anmelden.
+
+`DJANGO_CSRF_TRUSTED_ORIGINS` braucht man dafür nicht: Vite gibt den Host `localhost:5173` unverändert weiter, Origin und Host passen also zusammen.
 
 Ohne `POSTGRES_DB` läuft lokal SQLite. Alle Umgebungsvariablen stehen in [.env.example](.env.example).
 
@@ -95,6 +106,8 @@ Regeln, die die Datenbank absichert:
 - Ein Wiederholungsstatus je Benutzer und Lernkarte, Bewertung nur 0–5 (SM-2).
 - Benutzer mit Lerndaten können nicht gelöscht werden (`RESTRICT`), bis geklärt ist, ob gelöscht oder anonymisiert wird (Protokoll #4, #7).
 - Lernkarten mit Ergebnissen und Lerninhalte mit Tests können nicht gelöscht werden.
+
+Medien zu Lernkarten haben ein Feld `alt` (Alternativtext für Screenreader, leer bei reiner Dekoration). Die API liefert es in `media[]` als `{"url", "mime_type", "alt"}`.
 
 Hochgeladene Dateien landen in `DJANGO_MEDIA_ROOT` und werden in Produktion von nginx unter `/media/` ausgeliefert.
 
